@@ -55,6 +55,7 @@ public class PlayerJoinListener implements Listener {
                 executedCount++;
             }
             plugin.sendMessage(player, plugin.getMessage("commands-executed-on-join", "%count%", String.valueOf(executedCount)));
+            plugin.logExecuted(player, executedCount);
             // Sauvegarder après l'exécution pour s'assurer que les commandes effacées le sont aussi sur disque
             plugin.saveQueuedCommandsToFile();
         }, plugin.getExecutionDelayTicks());

@@ -106,7 +106,7 @@ final class NetworkQueue {
         NetBus.Online online = bus.find(playerName);
         if (online != null && !online.server().equals(bus.serverName())) {
             bus.runFor(online.uuid(), substitute(command, online.name(), online.uuid()));
-            plugin.sendMessage(sender, plugin.getMessage("command-sent-to-server", "%player%", online.name(), "%server%", online.server(),
+            plugin.sendResult(sender, plugin.getMessage("command-sent-to-server", "%player%", online.name(), "%server%", online.server(),
                 "%command%", command));
             return;
         }
@@ -199,6 +199,7 @@ final class NetworkQueue {
             executed++;
         }
         plugin.sendMessage(player, plugin.getMessage("commands-executed-on-join", "%count%", String.valueOf(executed)));
+        plugin.logExecuted(player, executed);
         async(() -> {
             for (int attempt = 0; attempt < 3; attempt++) {
                 try {

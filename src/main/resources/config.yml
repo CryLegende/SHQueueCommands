@@ -5,6 +5,8 @@
 #
 # Commandes (alias /queuecommand, /qc, /shqc, /shqueuecommand) :
 #   /shqueuecommands queue <Joueur> <Commande ...>   Exécute la commande tout de suite si le joueur est en ligne, sinon la met en file.
+#                                                    Depuis la console, seules les erreurs sont affichées. La console note
+#                                                    une ligne par joueur dont la file a été exécutée à sa connexion.
 #   /shqueuecommands reload                          Recharge config.yml et messages.yml, puis purge la file. Un fichier
 #                                                    illisible annule le rechargement : l'ancienne configuration reste
 #                                                    active et le fichier fautif est indiqué. La section reseau n'est lue

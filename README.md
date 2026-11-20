@@ -34,7 +34,7 @@ Avec **SHNetwork** chargé et `reseau.actif: true` (par défaut), une seule file
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shqueuecommands queue <joueur> <commande>` | `/queuecommand`, `/qc`, `/shqc`, `/shqueuecommand` | Exécute la commande tout de suite si le joueur est en ligne, sinon la met en file. | `shqueuecommands.execute` |
+| `/shqueuecommands queue <joueur> <commande>` | `/queuecommand`, `/qc`, `/shqc`, `/shqueuecommand` | Exécute la commande tout de suite si le joueur est en ligne, sinon la met en file. Depuis la console, seules les erreurs sont affichées (les autres plugins l'appellent à chaque récompense) ; la console note une ligne par joueur dont la file est exécutée à sa connexion. | `shqueuecommands.execute` |
 | `/shqueuecommands reload` | idem | Recharge `config.yml` et `messages.yml`, puis purge la file. Un fichier illisible annule le rechargement : l'ancienne configuration reste active et le fichier fautif est indiqué. La section `reseau` n'est lue qu'au démarrage. | `shqueuecommands.admin.reload` |
 | `/shqueuecommands list [joueur]` | idem | Commandes en attente : le total et les files les plus longues, ou celles d'un joueur. Pas disponible en mode réseau. | `shqueuecommands.admin.list` |
 | `/shqueuecommands clear <joueur>` | idem | Retire les commandes en attente d'un joueur. Pas disponible en mode réseau. | `shqueuecommands.admin.clear` |

@@ -82,7 +82,7 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
         if (targetOnlinePlayer != null && targetOnlinePlayer.isOnline()) {
             // Le joueur est en ligne, exécuter la commande directement
             plugin.executeCommandAsConsole(commandToExecute, targetOnlinePlayer);
-            plugin.sendMessage(sender, plugin.getMessage("command-executed-immediately", "%player%", targetOnlinePlayer.getName(), "%command%", commandToExecute));
+            plugin.sendResult(sender, plugin.getMessage("command-executed-immediately", "%player%", targetOnlinePlayer.getName(), "%command%", commandToExecute));
         } else if (plugin.network() != null) {
             // Mode réseau : envoyée sur le serveur du joueur, ou mise dans la file commune
             plugin.network().queue(sender, playerName, commandToExecute);
@@ -92,7 +92,7 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
             if (targetOfflinePlayer != null && (targetOfflinePlayer.hasPlayedBefore() || targetOfflinePlayer.isOnline())) {
                 UUID playerUUID = targetOfflinePlayer.getUniqueId();
                 plugin.addCommandToQueue(playerUUID, commandToExecute);
-                plugin.sendMessage(sender, plugin.getMessage("command-queued", "%player%", targetOfflinePlayer.getName() != null ? targetOfflinePlayer.getName() : playerName, "%command%", commandToExecute));
+                plugin.sendResult(sender, plugin.getMessage("command-queued", "%player%", targetOfflinePlayer.getName() != null ? targetOfflinePlayer.getName() : playerName, "%command%", commandToExecute));
                 plugin.saveQueuedCommandsToFile();
             } else {
                 plugin.sendMessage(sender, plugin.getMessage("player-not-found", "%player%", playerName));

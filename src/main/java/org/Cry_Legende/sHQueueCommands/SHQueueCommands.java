@@ -6,6 +6,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -62,7 +64,6 @@ public class SHQueueCommands extends JavaPlugin {
                 return;
             }
             registerCommandsAndListeners();
-            getLogger().info("SHQueueCommands a été activé !");
             return;
         }
 
@@ -71,8 +72,6 @@ public class SHQueueCommands extends JavaPlugin {
         getServer().getScheduler().runTaskTimer(this, this::purgeExpiredCommands, PURGE_INTERVAL_TICKS, PURGE_INTERVAL_TICKS);
 
         registerCommandsAndListeners();
-
-        getLogger().info("SHQueueCommands a été activé !");
     }
 
     private void registerCommandsAndListeners() {
@@ -88,11 +87,9 @@ public class SHQueueCommands extends JavaPlugin {
         if (network != null) {
             network.disable();
             network = null;
-            getLogger().info("SHQueueCommands a été désactivé !");
             return;
         }
         saveQueuedCommandsToFile();
-        getLogger().info("SHQueueCommands a été désactivé !");
     }
 
     /** Mode réseau voulu : SHNetwork chargé et reseau.actif vrai (par défaut). */
@@ -252,6 +249,24 @@ public class SHQueueCommands extends JavaPlugin {
     public void sendMessage(CommandSender target, String message) {
         if (message != null && !message.isEmpty()) {
             target.sendMessage(message);
+        }
+    }
+
+    /**
+     * Compte rendu d'une commande réussie : pas envoyé à la console, d'où partent les commandes des autres plugins
+     * (site, votes, menus) à chaque récompense. Les erreurs passent toujours par sendMessage.
+     */
+    public void sendResult(CommandSender target, String message) {
+        if (target instanceof ConsoleCommandSender || target instanceof RemoteConsoleCommandSender) {
+            return;
+        }
+        sendMessage(target, message);
+    }
+
+    /** Une ligne par connexion qui a vidé une file, pour retrouver quand un joueur a reçu ses commandes. */
+    public void logExecuted(Player player, int count) {
+        if (count > 0) {
+            getLogger().info(player.getName() + " : " + count + " commande(s) en attente exécutée(s).");
         }
     }
 
@@ -463,7 +478,6 @@ public class SHQueueCommands extends JavaPlugin {
                     Files.move(tmp.toPath(), queuedCommandsFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
                 }
                 lastWrittenVersion = version;
-                getLogger().info("Commandes en attente sauvegardées dans queued_commands.yml");
             } catch (IOException e) {
                 getLogger().severe("Impossible de sauvegarder les commandes en attente: " + e.getMessage());
             }
@@ -500,7 +514,6 @@ public class SHQueueCommands extends JavaPlugin {
             processedCommand = processedCommand.substring(1);
         }
 
-        getLogger().info("Exécution de la commande (console): " + processedCommand);
         Bukkit.dispatchCommand(Bukkit.getConsoleSender(), processedCommand);
     }
 }
