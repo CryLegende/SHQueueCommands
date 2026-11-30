@@ -43,8 +43,6 @@ Avec **SHNetwork** chargé et `reseau.actif: true` (par défaut), une seule file
 | `/shqueuecommands list [joueur]` | idem | Commandes en attente : le total et les files les plus longues, ou celles d'un joueur. Pas disponible en mode réseau. | `shqueuecommands.admin.list` |
 | `/shqueuecommands clear <joueur>` | idem | Retire les commandes en attente d'un joueur. Pas disponible en mode réseau. | `shqueuecommands.admin.clear` |
 
-`/qc` est pris par ce plugin parce qu'il se charge avant QueueCommands (`loadbefore`).
-
 ## Permissions
 
 | Permission | Description | Par défaut |
