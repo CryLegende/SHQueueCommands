@@ -25,9 +25,6 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
     private static final String LIST = "shqueuecommands.admin.list";
     private static final String CLEAR = "shqueuecommands.admin.clear";
 
-    // Lignes affichées au plus par /shqueuecommands list
-    private static final int LIST_LINES = 10;
-
     private final SHQueueCommands plugin;
 
     public QueueCommandExecutor(SHQueueCommands plugin) {
@@ -107,6 +104,7 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
             return;
         }
         long now = System.currentTimeMillis();
+        int listLines = plugin.getListLines();
         Map<UUID, List<QueuedCommand>> queue = plugin.getQueuedCommandsMap();
 
         if (args.length >= 2) {
@@ -118,7 +116,7 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
                 return;
             }
             plugin.sendMessage(sender, plugin.getMessage("list-player-header", "%player%", name, "%count%", String.valueOf(commands.size())));
-            int shown = Math.min(LIST_LINES, commands.size());
+            int shown = Math.min(listLines, commands.size());
             for (QueuedCommand queued : commands.subList(0, shown)) {
                 plugin.sendMessage(sender, plugin.getMessage("list-command", "%command%", queued.command(), "%age%", age(now - queued.queuedAt())));
             }
@@ -143,13 +141,13 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
         }
         plugin.sendMessage(sender, plugin.getMessage("list-summary", "%count%", String.valueOf(total), "%players%", String.valueOf(players)));
         entries.sort((a, b) -> Integer.compare(b.getValue().size(), a.getValue().size()));
-        for (Map.Entry<UUID, List<QueuedCommand>> entry : entries.subList(0, Math.min(LIST_LINES, entries.size()))) {
+        for (Map.Entry<UUID, List<QueuedCommand>> entry : entries.subList(0, Math.min(listLines, entries.size()))) {
             long oldest = entry.getValue().stream().mapToLong(QueuedCommand::queuedAt).min().orElse(now);
             plugin.sendMessage(sender, plugin.getMessage("list-player", "%player%", displayName(entry.getKey(), entry.getKey().toString()),
                 "%count%", String.valueOf(entry.getValue().size()), "%age%", age(now - oldest)));
         }
-        if (entries.size() > LIST_LINES) {
-            plugin.sendMessage(sender, plugin.getMessage("list-more", "%more%", String.valueOf(entries.size() - LIST_LINES)));
+        if (entries.size() > listLines) {
+            plugin.sendMessage(sender, plugin.getMessage("list-more", "%more%", String.valueOf(entries.size() - listLines)));
         }
     }
 
@@ -181,12 +179,16 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
         return name != null ? name : fallback;
     }
 
-    /** Durée en jours et heures, heures et minutes, ou minutes. */
-    private static String age(long millis) {
+    /** Durée en jours et heures, heures et minutes, ou minutes (formats age-* de messages.yml). */
+    private String age(long millis) {
         long minutes = Math.max(0, TimeUnit.MILLISECONDS.toMinutes(millis));
-        if (minutes >= 24 * 60) return minutes / (24 * 60) + " j " + (minutes / 60) % 24 + " h";
-        if (minutes >= 60) return minutes / 60 + " h " + minutes % 60 + " min";
-        return minutes + " min";
+        if (minutes >= 24 * 60) {
+            return plugin.getRawMessage("age-days", "%days%", String.valueOf(minutes / (24 * 60)), "%hours%", String.valueOf((minutes / 60) % 24));
+        }
+        if (minutes >= 60) {
+            return plugin.getRawMessage("age-hours", "%hours%", String.valueOf(minutes / 60), "%minutes%", String.valueOf(minutes % 60));
+        }
+        return plugin.getRawMessage("age-minutes", "%minutes%", String.valueOf(minutes));
     }
 
     @Override

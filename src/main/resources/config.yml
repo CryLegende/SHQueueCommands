@@ -31,6 +31,9 @@ execution-delay-ticks: 100
 # La purge s'exécute au démarrage, toutes les heures et à /shqueuecommands reload. 0 la désactive.
 purge-after-days: 90
 
+# Nombre de lignes affichées au plus par /shqueuecommands list (joueurs, ou commandes d'un joueur).
+list-lines: 10
+
 # Mode réseau : avec SHNetwork, une seule file pour tous les serveurs, en MariaDB (table shqc_queue).
 # Joueur connecté sur un autre serveur : la commande y est exécutée tout de suite. Joueur hors ligne : la commande
 # attend dans la file commune et part, une seule fois, sur le serveur où il se connecte. La purge ne tourne que sur
@@ -44,7 +47,7 @@ reseau:
   canal: shqueuecommands
   # Table des premières connexions (SHPlayerTrack) : un joueur jamais venu sur ce serveur y est cherché avant
   # d'être déclaré introuvable. Vide pour ne pas la consulter.
-  table-premieres-connexions: "minecraft.sh_track_firstseen"
+  table-premieres-connexions: "Global.sh_track_firstseen"
   base-de-donnees:
     url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
     utilisateur: minecraft

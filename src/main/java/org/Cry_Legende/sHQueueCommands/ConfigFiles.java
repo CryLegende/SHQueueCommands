@@ -40,20 +40,18 @@ public final class ConfigFiles {
     private ConfigFiles() {
     }
 
-    /** Le fichier du dossier du plugin (créé depuis le jar s'il manque), complété par celui du jar. */
+    /**
+     * Le fichier du dossier du plugin (créé depuis le jar s'il manque), complété par celui du jar : les options
+     * nouvelles du jar y sont ajoutées, et une clé absente prend la valeur du jar.
+     */
     public static YamlConfiguration read(JavaPlugin plugin, String name) throws ReadError {
-        File file = new File(plugin.getDataFolder(), name);
-        if (!file.exists()) {
-            plugin.saveResource(name, false);
-        }
-        YamlConfiguration yaml = new YamlConfiguration();
         try {
-            yaml.load(file);
+            return FichierConfig.charger(plugin, name);
         } catch (IOException | InvalidConfigurationException e) {
-            throw new ReadError(name, e);
+            // FichierConfig ajoute le nom du fichier au message : la cause garde le message de l'analyseur seul
+            throw new ReadError(name, e instanceof InvalidConfigurationException && e.getCause() instanceof InvalidConfigurationException
+                ? e.getCause() : e);
         }
-        yaml.setDefaults(bundled(plugin, name));
-        return yaml;
     }
 
     /** Vérifie qu'un fichier YAML se lit sans erreur ; {@code label} est le nom affiché dans le message d'erreur. */

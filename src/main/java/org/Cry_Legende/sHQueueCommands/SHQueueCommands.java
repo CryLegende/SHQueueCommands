@@ -35,6 +35,8 @@ public class SHQueueCommands extends JavaPlugin {
     private File queuedCommandsFile;
     private FileConfiguration queuedCommandsConfig;
     private FileConfiguration messages;
+    // config.yml lu par ConfigFiles (valeurs du jar pour les options absentes)
+    private YamlConfiguration config;
     private String prefix = ""; // Stocke le préfixe une fois chargé
     // Section reseau au démarrage, pour signaler un reload qui change ce qui demande un redémarrage
     private Map<String, Object> networkSettings = Map.of();
@@ -50,7 +52,6 @@ public class SHQueueCommands extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
         loadConfigValues(); // Charger le préfixe
 
         setupQueuedCommandsFile();
@@ -94,7 +95,7 @@ public class SHQueueCommands extends JavaPlugin {
 
     /** Mode réseau voulu : SHNetwork chargé et reseau.actif vrai (par défaut). */
     private boolean networkWanted() {
-        return getConfig().getBoolean("reseau.actif", true) && getServer().getPluginManager().isPluginEnabled("SHNetwork");
+        return config.getBoolean("reseau.actif", true) && getServer().getPluginManager().isPluginEnabled("SHNetwork");
     }
 
     /**
@@ -105,10 +106,10 @@ public class SHQueueCommands extends JavaPlugin {
         QueueStore store = null;
         try {
             NetBus bus = ShNetworkBus.open();
-            store = new QueueStore(getConfig().getString("reseau.base-de-donnees.url", ""),
-                getConfig().getString("reseau.base-de-donnees.utilisateur", ""),
-                getConfig().getString("reseau.base-de-donnees.mot-de-passe", ""),
-                Math.max(500, getConfig().getInt("reseau.base-de-donnees.delai-ms", 3000)));
+            store = new QueueStore(config.getString("reseau.base-de-donnees.url", ""),
+                config.getString("reseau.base-de-donnees.utilisateur", ""),
+                config.getString("reseau.base-de-donnees.mot-de-passe", ""),
+                Math.max(500, config.getInt("reseau.base-de-donnees.delai-ms", 3000)));
             store.createTables();
             int imported = store.importOnce(snapshotQueue(), bus.serverName());
             if (imported >= 0) {
@@ -116,8 +117,8 @@ public class SHQueueCommands extends JavaPlugin {
             }
             retireYaml();
             queuedCommands.clear();
-            NetworkQueue queue = new NetworkQueue(this, bus, store, getConfig().getString("reseau.canal", "shqueuecommands"),
-                getConfig().getString("reseau.table-premieres-connexions", "Global.sh_track_firstseen"));
+            NetworkQueue queue = new NetworkQueue(this, bus, store, config.getString("reseau.canal", "shqueuecommands"),
+                config.getString("reseau.table-premieres-connexions", "Global.sh_track_firstseen"));
             queue.enable();
             this.network = queue;
             getLogger().info("SHNetwork détecté : file commune à tout le réseau (MariaDB).");
@@ -155,7 +156,12 @@ public class SHQueueCommands extends JavaPlugin {
     // Lit config.yml et messages.yml au démarrage. Un messages.yml illisible n'empêche pas le démarrage : les textes
     // du jar servent jusqu'au prochain reload.
     public void loadConfigValues() {
-        reloadConfig();
+        try {
+            config = ConfigFiles.read(this, "config.yml");
+        } catch (ConfigFiles.ReadError e) {
+            getLogger().severe(e.file() + " illisible, valeurs du jar utilisées : " + e.detail());
+            config = ConfigFiles.bundled(this, "config.yml");
+        }
         try {
             applyMessages(ConfigFiles.read(this, "messages.yml"));
         } catch (ConfigFiles.ReadError e) {
@@ -172,7 +178,7 @@ public class SHQueueCommands extends JavaPlugin {
 
     // La section reseau (mode, base, canal) n'est lue qu'au démarrage : valeurs prises à ce moment-là
     private Map<String, Object> networkSettingsNow() {
-        ConfigurationSection section = getConfig().getConfigurationSection("reseau");
+        ConfigurationSection section = config.getConfigurationSection("reseau");
         return section == null ? Map.of() : section.getValues(true);
     }
 
@@ -181,9 +187,10 @@ public class SHQueueCommands extends JavaPlugin {
      * l'ancienne configuration reste active. queued_commands.yml et la base ne sont pas touchés.
      */
     public void reloadFiles(CommandSender sender) {
+        YamlConfiguration loadedConfig;
         YamlConfiguration loadedMessages;
         try {
-            ConfigFiles.read(this, "config.yml");
+            loadedConfig = ConfigFiles.read(this, "config.yml");
             loadedMessages = ConfigFiles.read(this, "messages.yml");
         } catch (ConfigFiles.ReadError e) {
             getLogger().severe("Reload annulé, " + e.file() + " illisible : " + e.detail());
@@ -191,7 +198,7 @@ public class SHQueueCommands extends JavaPlugin {
             sendMessage(sender, getMessage("config-reload-detail", "%file%", e.file(), "%error%", e.detail()));
             return;
         }
-        reloadConfig();
+        config = loadedConfig;
         applyMessages(loadedMessages);
         purgeExpiredCommands(); // Applique tout de suite un délai de purge modifié
         sendMessage(sender, getMessage("config-reloaded"));
@@ -270,13 +277,30 @@ public class SHQueueCommands extends JavaPlugin {
         }
     }
 
+    /** Lignes affichées au plus par /shqueuecommands list. */
+    public int getListLines() {
+        return Math.max(1, config.getInt("list-lines", 10));
+    }
+
+    /** Texte brut de messages.yml (sans préfixe ni couleurs), variables remplacées ; vide si absent. */
+    public String getRawMessage(String key, String... replacements) {
+        String text = messages.getString(key);
+        if (text == null) {
+            return "";
+        }
+        for (int i = 0; i + 1 < replacements.length; i += 2) {
+            text = text.replace(replacements[i], replacements[i + 1]);
+        }
+        return text;
+    }
+
     public long getExecutionDelayTicks() {
-        return getConfig().getLong("execution-delay-ticks", 40L);
+        return config.getLong("execution-delay-ticks", 40L);
     }
 
     // Durée de conservation d'une commande en file, en jours ; 0 ou moins désactive la purge
     public long getPurgeAfterDays() {
-        return getConfig().getLong("purge-after-days", 90L);
+        return config.getLong("purge-after-days", 90L);
     }
 
     public void addCommandToQueue(UUID playerUUID, String command) {
