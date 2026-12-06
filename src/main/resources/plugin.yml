@@ -1,7 +1,7 @@
 name: SHQueueCommands
 version: '${project.version}'
 main: org.Cry_Legende.sHQueueCommands.SHQueueCommands
-api-version: '1.20'
+api-version: '1.21'
 author: Cry_Legende
 description: Met en file d'attente les commandes pour les joueurs hors ligne.
 # SHNetwork est facultatif : sans lui, la file reste celle de ce serveur (queued_commands.yml).
