@@ -80,9 +80,6 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
             // Le joueur est en ligne, exécuter la commande directement
             plugin.executeCommandAsConsole(commandToExecute, targetOnlinePlayer);
             plugin.sendResult(sender, plugin.getMessage("command-executed-immediately", "%player%", targetOnlinePlayer.getName(), "%command%", commandToExecute));
-        } else if (plugin.network() != null) {
-            // Mode réseau : envoyée sur le serveur du joueur, ou mise dans la file commune
-            plugin.network().queue(sender, playerName, commandToExecute);
         } else {
             // Le joueur est hors ligne ou n'existe pas, chercher son UUID
             OfflinePlayer targetOfflinePlayer = plugin.getOfflinePlayerByName(playerName);
@@ -99,10 +96,6 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
 
     /** Sans argument : le total et les files les plus longues ; avec un joueur : ses commandes en attente. */
     private void list(CommandSender sender, String[] args) {
-        if (plugin.network() != null) {
-            plugin.sendMessage(sender, plugin.getMessage("network-only-local"));
-            return;
-        }
         long now = System.currentTimeMillis();
         int listLines = plugin.getListLines();
         Map<UUID, List<QueuedCommand>> queue = plugin.getQueuedCommandsMap();
@@ -153,10 +146,6 @@ public class QueueCommandExecutor implements CommandExecutor, TabCompleter {
 
     /** Retire toutes les commandes en attente d'un joueur. */
     private void clear(CommandSender sender, String[] args) {
-        if (plugin.network() != null) {
-            plugin.sendMessage(sender, plugin.getMessage("network-only-local"));
-            return;
-        }
         if (args.length != 2) {
             plugin.sendMessage(sender, plugin.getMessage("clear-usage"));
             return;
