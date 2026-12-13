@@ -95,7 +95,7 @@ public class SHQueueCommands extends JavaPlugin {
 
     /**
      * /shqueuecommands reload. config.yml et messages.yml sont lus avant tout remplacement : si l'un est illisible,
-     * l'ancienne configuration reste active. queued_commands.yml et la base ne sont pas touchés.
+     * l'ancienne configuration reste active. queued_commands.yml n'est pas touché.
      */
     public void reloadFiles(CommandSender sender) {
         YamlConfiguration loadedConfig;
