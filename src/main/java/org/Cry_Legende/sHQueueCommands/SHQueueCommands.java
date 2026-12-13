@@ -1,7 +1,5 @@
 package org.Cry_Legende.sHQueueCommands;
 
-import org.Cry_Legende.sHQueueCommands.network.NetBus;
-import org.Cry_Legende.sHQueueCommands.network.ShNetworkBus;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
@@ -38,8 +36,6 @@ public class SHQueueCommands extends JavaPlugin {
     // config.yml lu par ConfigFiles (valeurs du jar pour les options absentes)
     private YamlConfiguration config;
     private String prefix = ""; // Stocke le préfixe une fois chargé
-    // Section reseau au démarrage, pour signaler un reload qui change ce qui demande un redémarrage
-    private Map<String, Object> networkSettings = Map.of();
 
     // Sauvegardes : chaque instantané est numéroté pour qu'une écriture asynchrone plus ancienne n'écrase jamais une plus récente
     private final Object saveLock = new Object();
@@ -47,8 +43,6 @@ public class SHQueueCommands extends JavaPlugin {
     private long lastWrittenVersion = 0L;
     // Vrai entre une demande de sauvegarde et le tick qui l'exécute (lu et écrit sur le thread principal)
     private boolean saveScheduled = false;
-    // Mode réseau (SHNetwork présent) : file commune en MariaDB ; null sur un serveur seul
-    private NetworkQueue network;
 
     @Override
     public void onEnable() {
@@ -56,17 +50,6 @@ public class SHQueueCommands extends JavaPlugin {
 
         setupQueuedCommandsFile();
         loadQueuedCommandsFromFile();
-
-        if (networkWanted()) {
-            // Sur le réseau, la file ne retombe jamais sur queued_commands.yml : sur un serveur copié d'un autre, ce fichier
-            // contient des commandes déjà données ailleurs.
-            if (!enableNetwork()) {
-                getServer().getPluginManager().disablePlugin(this);
-                return;
-            }
-            registerCommandsAndListeners();
-            return;
-        }
 
         // Purge au démarrage puis toutes les heures : un serveur qui ne redémarre presque jamais doit purger aussi
         purgeExpiredCommands();
@@ -85,72 +68,7 @@ public class SHQueueCommands extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (network != null) {
-            network.disable();
-            network = null;
-            return;
-        }
         saveQueuedCommandsToFile();
-    }
-
-    /** Mode réseau voulu : SHNetwork chargé et reseau.actif vrai (par défaut). */
-    private boolean networkWanted() {
-        return config.getBoolean("reseau.actif", true) && getServer().getPluginManager().isPluginEnabled("SHNetwork");
-    }
-
-    /**
-     * Mode réseau : file commune en MariaDB. La file queued_commands.yml de ce serveur y est reprise une seule fois
-     * pour tout le réseau (premier serveur démarré), puis chaque serveur met la sienne de côté.
-     */
-    private boolean enableNetwork() {
-        QueueStore store = null;
-        try {
-            NetBus bus = ShNetworkBus.open();
-            store = new QueueStore(config.getString("reseau.base-de-donnees.url", ""),
-                config.getString("reseau.base-de-donnees.utilisateur", ""),
-                config.getString("reseau.base-de-donnees.mot-de-passe", ""),
-                Math.max(500, config.getInt("reseau.base-de-donnees.delai-ms", 3000)));
-            store.createTables();
-            int imported = store.importOnce(snapshotQueue(), bus.serverName());
-            if (imported >= 0) {
-                getLogger().info("File queued_commands.yml reprise dans la file commune : " + imported + " commande(s).");
-            }
-            retireYaml();
-            queuedCommands.clear();
-            NetworkQueue queue = new NetworkQueue(this, bus, store, config.getString("reseau.canal", "shqueuecommands"),
-                config.getString("reseau.table-premieres-connexions", "Global.sh_track_firstseen"));
-            queue.enable();
-            this.network = queue;
-            getLogger().info("SHNetwork détecté : file commune à tout le réseau (MariaDB).");
-            return true;
-        } catch (Exception | LinkageError e) {
-            if (store != null) {
-                store.close();
-            }
-            getLogger().log(Level.SEVERE, "Mode réseau impossible (SHNetwork ou base injoignable) : SHQueueCommands désactivé sur ce serveur.", e);
-            return false;
-        }
-    }
-
-    /** queued_commands.yml mis de côté une fois la file commune en place : il ne sera plus jamais relu. */
-    private void retireYaml() {
-        if (queuedCommandsFile == null || !queuedCommandsFile.isFile()) {
-            return;
-        }
-        File target = new File(queuedCommandsFile.getParentFile(), queuedCommandsFile.getName() + ".avant-reseau");
-        if (target.exists()) {
-            target = new File(queuedCommandsFile.getParentFile(), queuedCommandsFile.getName() + ".avant-reseau-" + System.currentTimeMillis());
-        }
-        if (queuedCommandsFile.renameTo(target)) {
-            getLogger().info("queued_commands.yml mis de côté : " + target.getName());
-        } else {
-            getLogger().warning("queued_commands.yml non renommé : à mettre de côté à la main avant tout retour sans SHNetwork.");
-        }
-    }
-
-    /** Mode réseau, ou null sur un serveur seul. */
-    NetworkQueue network() {
-        return network;
     }
 
     // Lit config.yml et messages.yml au démarrage. Un messages.yml illisible n'empêche pas le démarrage : les textes
@@ -168,18 +86,11 @@ public class SHQueueCommands extends JavaPlugin {
             getLogger().severe(e.file() + " illisible, textes du jar utilisés : " + e.detail());
             applyMessages(ConfigFiles.bundled(this, "messages.yml"));
         }
-        networkSettings = networkSettingsNow();
     }
 
     private void applyMessages(YamlConfiguration loaded) {
         this.messages = loaded;
         this.prefix = ChatColor.translateAlternateColorCodes('&', messages.getString("prefix", "&8[&6SHQC&8] &r"));
-    }
-
-    // La section reseau (mode, base, canal) n'est lue qu'au démarrage : valeurs prises à ce moment-là
-    private Map<String, Object> networkSettingsNow() {
-        ConfigurationSection section = config.getConfigurationSection("reseau");
-        return section == null ? Map.of() : section.getValues(true);
     }
 
     /**
@@ -202,9 +113,6 @@ public class SHQueueCommands extends JavaPlugin {
         applyMessages(loadedMessages);
         purgeExpiredCommands(); // Applique tout de suite un délai de purge modifié
         sendMessage(sender, getMessage("config-reloaded"));
-        if (!networkSettings.equals(networkSettingsNow())) {
-            sendMessage(sender, getMessage("config-reload-restart"));
-        }
     }
 
 
@@ -430,9 +338,6 @@ public class SHQueueCommands extends JavaPlugin {
      * principal : la conversion en YAML et l'écriture du fichier se font en asynchrone.
      */
     public void saveQueuedCommandsToFile() {
-        if (network != null) {
-            return; // mode réseau : la file est en base, queued_commands.yml n'est plus écrit
-        }
         if (!isEnabled()) {
             saveQueuedCommandsNow();
             return;
@@ -443,9 +348,6 @@ public class SHQueueCommands extends JavaPlugin {
         saveScheduled = true;
         getServer().getScheduler().runTask(this, () -> {
             saveScheduled = false;
-            if (network != null) {
-                return;
-            }
             final Map<UUID, List<QueuedCommand>> snapshot = snapshotQueue();
             final long version = saveCounter.incrementAndGet();
             getServer().getScheduler().runTaskAsynchronously(this, () -> writeQueuedCommands(toYaml(snapshot), version));
@@ -509,7 +411,7 @@ public class SHQueueCommands extends JavaPlugin {
     }
 
     /**
-     * Résout un joueur par son nom sans requête réseau. Le réseau identifie les joueurs par leur UUID hors ligne
+     * Résout un joueur par son nom sans requête réseau. Les joueurs sont identifiés par leur UUID hors ligne
      * (md5 de "OfflinePlayer:<nom>") : Bukkit.getOfflinePlayer(String) interroge Mojang sur le thread principal
      * et renvoie l'UUID premium des comptes originaux.
      */
