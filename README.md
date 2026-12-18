@@ -12,6 +12,8 @@
 
 ---
 
+> **Archivé.** Ce plugin n'est plus installé : ses commandes, ses réglages et ses données vivent dans [SHCommands](https://github.com/CryLegende/SHCommands) depuis la version 1.10.0.
+
 ## Présentation
 
 Met en file d'attente les commandes pour les joueurs hors ligne.
